@@ -256,7 +256,7 @@ m78 model check
 
 # 下载模型升级到 L1（语义搜索）
 m78 model download 1
-# 下载 embeddinggemma (~350MB)，从 hf-mirror.com
+# 下载 bge-base-zh (~64MB)，从 hf-mirror.com
 
 # 生成嵌入向量
 m78 embed build

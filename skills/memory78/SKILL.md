@@ -153,8 +153,7 @@ m78 model download 2    # 再下载 query-expansion (~1.2GB) + reranker (~610MB)
 | 优先级 | 模型 | 适用场景 |
 |--------|------|----------|
 | 1 | `bge-base-zh-v1.5-q4_k_m.gguf` | **默认**，中文 + Rust 代码效果好 |
-| 2 | `embeddinggemma-300M-Q8_0.gguf` | 英文为主的场景（旧模型，319MB） |
-| 3 | `bge-base-zh-v1.5-q8_0.gguf` | 中文高精度版本 |
+| 2 | `bge-base-zh-v1.5-q8_0.gguf` | 中文高精度版本 |
 
 ### INI 配置覆盖
 
@@ -202,7 +201,6 @@ memory78/
 │       └── long/                 # 长期知识库（手工 curation）
 ├── models/
 │   ├── bge-base-zh-v1.5-q4_k_m.gguf  # ← 当前首选 embedding
-│   ├── embeddinggemma-300M-Q8_0.gguf # ← fallback
 │   ├── qmd-query-expansion-1.7B-q4_k_m.gguf
 │   ├── qwen3-reranker-0.6b-q8_0.gguf
 │   └── llama-embedding           # llama.cpp embedding 推理工具

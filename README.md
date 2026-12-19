@@ -177,14 +177,14 @@ m78 model remove all            # 删除全部模型
 Memory78 搜索级别: L0 (文本搜索)
 
 模型状态:
-  ✗ embedding - 文本向量化（语义搜索核心） (329MB) [L1]
-  ✗ query-expansion - 查询扩展（QMD组件） (1280MB) [L2]
-  ✗ reranker - 结果重排序（QMD组件） (639MB) [L2]
+  ✗ embedding - 文本向量化（语义搜索核心） (64MB) [L1]
+  ✗ query-expansion - 查询扩展（QMD组件） (1223MB) [L2]
+  ✗ reranker - 结果重排序（QMD组件） (610MB) [L2]
 
 可用搜索模式: text, list, wiki
 
 升级到 L1 (语义搜索):
-  m78 model download 1    # 下载 ~350MB，开通 semantic/hybrid
+  m78 model download 1    # 下载 ~64MB，开通 semantic/hybrid
 ```
 
 ### embed - 嵌入管理
@@ -237,7 +237,7 @@ m78 list --limit 10 --order desc
 memory78/
 ├── memory78.db                      # SQLite + FTS5 + 向量嵌入
 ├── models/                          # 模型文件目录
-│   ├── embeddinggemma-300M-Q8_0.gguf
+│   ├── bge-base-zh-v1.5-q4_k_m.gguf
 │   ├── qmd-query-expansion-1.7B-q4_k_m.gguf
 │   └── qwen3-reranker-0.6b-q8_0.gguf
 ├── index.md                         # 目录索引
@@ -260,12 +260,12 @@ memory78/
 | list   | 三级标签定位          | 完整文档   | 无   |
 | wiki   | 目录浏览(index.md)    | 手动阅读   | 无   |
 
-### L1 语义搜索（下载 1 个模型 ~350MB）
+### L1 语义搜索（下载 1 个模型 ~64MB）
 
 | 模式     | 用途                  | Token 消耗 | 依赖                      |
 | -------- | --------------------- | ---------- | ------------------------- |
-| semantic | 向量相似度搜索        | 完整文档   | embeddinggemma-300M       |
-| hybrid   | text + semantic 结合  | 完整文档   | embeddinggemma-300M       |
+| semantic | 向量相似度搜索        | 完整文档   | bge-base-zh-v1.5       |
+| hybrid   | text + semantic 结合  | 完整文档   | bge-base-zh-v1.5       |
 
 ### L2 QMD 智能搜索（下载 3 个模型 ~2GB）
 
@@ -286,10 +286,10 @@ m78 search "关键词" --mode auto
 ```
 安装 m78 → m78 model check → 显示 L0，提示升级步骤
            ↓
-m78 model download 1 → 下载 embeddinggemma (~350MB)
+m78 model download 1 → 下载 bge-base-zh (~64MB)
 m78 embed build → 生成嵌入向量 → semantic/hybrid 搜索可用
            ↓
-m78 model download 2 → 下载 query-expansion + reranker (~1.65GB)
+m78 model download 2 → 下载 query-expansion + reranker (~1.8GB)
 m78 search "关键词" --mode qmd → QMD 搜索可用
 ```
 
@@ -299,12 +299,12 @@ m78 add "标题" "内容"
 m78 search "关键词"              # text 模式，无需任何模型
 
 # 第二步：一条命令升级到 L1 语义搜索
-m78 model download 1            # 下载 embeddinggemma (~350MB)
+m78 model download 1            # 下载 bge-base-zh (~64MB)
 m78 embed build                 # 生成嵌入向量
 m78 search "自然语言描述" --mode semantic  # 开通！
 
 # 第三步：一条命令升级到 L2 QMD
-m78 model download 2            # 下载剩余模型 (~1.65GB)
+m78 model download 2            # 下载剩余模型 (~1.8GB)
 m78 search "关键词" --mode qmd  # 省 75-95% Token
 ```
 
@@ -312,13 +312,13 @@ m78 search "关键词" --mode qmd  # 省 75-95% Token
 
 | 模型文件                               | 用途         | 参数量 | 大小     | 被谁使用                  |
 | -------------------------------------- | ------------ | ------ | -------- | ------------------------- |
-| embeddinggemma-300M-Q8_0.gguf         | 文本向量化   | 300M   | ~350MB   | semantic / hybrid / qmd   |
-| qmd-query-expansion-1.7B-q4_k_m.gguf  | 查询扩展     | 1.7B   | ~1GB     | qmd                       |
-| qwen3-reranker-0.6b-q8_0.gguf         | 结果重排序   | 0.6B   | ~650MB   | qmd                       |
+| bge-base-zh-v1.5-q4_k_m.gguf         | 文本向量化   | 110M   | ~64MB   | semantic / hybrid / qmd   |
+| qmd-query-expansion-1.7B-q4_k_m.gguf  | 查询扩展     | 1.7B   | ~1.2GB     | qmd                       |
+| qwen3-reranker-0.6b-q8_0.gguf         | 结果重排序   | 0.6B   | ~610MB   | qmd                       |
 
 **各模型做什么：**
 
-- **文本向量化(embeddinggemma)**：把文字转成数字向量，让"路由机制"和"route handler"这样的语义相近的词能匹配上
+- **文本向量化(bge-base-zh)**：把文字转成数字向量，让"路由机制"和"route handler"这样的语义相近的词能匹配上
 - **查询扩展(query-expansion)**：把简短查询扩展成多个变体，如"路由"→["路由机制", "route handler", "API路由"]，提升召回率
 - **结果重排序(reranker)**：对搜索结果重新排序，把最相关的排到最前面
 
@@ -336,12 +336,3 @@ m78 search "关键词" --mode qmd  # 省 75-95% Token
 | apimicro | 微服务         | api, workflow, config       |
 | apiobj   | 实体/类        | user, order, payment        |
 | apifun   | 函数/属性/方法 | login, validate, get_config |
-
-## 汇报要点
-
-- 知识库也可作为 AI 客服的基础来使用，对商务展示案例也有帮助。
-- 一套知识，**人和 AI 都能读**：人翻目录、AI 检索共用同一套结构，不重复维护。
-- **向量（语义搜索）**解决"按意思找得准"，**QMD 智能搜索**在向量之上再加查询扩展与重排序，解决"找得准且省 75–95% 调用成本"——前者是地基，后者是精排省钱的楼层。
-- 支持 FTS5 全文检索（零模型开箱即用）+ **SQLite 存标签路径与向量索引、Markdown 文件存实际内容**：AI 通过索引秒级定位,同事也能直接打开文件阅读,一套数据两用、不为人和 AI 分别维护两套文档。
-- Rust 开发，部署后空闲时仅占用约 2MiB 内存，对话运行时 AI CLI 占用约 700MiB 内存。
-- 记忆功能：目前已有会话保存，提炼短期/中期/长期记忆及遗忘记忆功能待开发。

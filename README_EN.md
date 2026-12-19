@@ -161,14 +161,14 @@ m78 model remove all            # Remove all models
 Memory78 Search Level: L0 (Text Search)
 
 Model Status:
-  ✗ embedding - Text vectorization (semantic search core) (329MB) [L1]
-  ✗ query-expansion - Query expansion (QMD component) (1280MB) [L2]
-  ✗ reranker - Result reranking (QMD component) (639MB) [L2]
+  ✗ embedding - Text vectorization (semantic search core) (64MB) [L1]
+  ✗ query-expansion - Query expansion (QMD component) (1223MB) [L2]
+  ✗ reranker - Result reranking (QMD component) (610MB) [L2]
 
 Available modes: text, list, wiki
 
 Upgrade to L1 (Semantic Search):
-  m78 model download 1    # Download ~350MB, enable semantic/hybrid
+  m78 model download 1    # Download ~64MB, enable semantic/hybrid
 ```
 
 ### embed - Embedding management
@@ -221,7 +221,7 @@ Full directory structure:
 memory78/
 ├── memory78.db                      # SQLite + FTS5 + vector embeddings
 ├── models/                          # Model files directory
-│   ├── embeddinggemma-300M-Q8_0.gguf
+│   ├── bge-base-zh-v1.5-q4_k_m.gguf
 │   ├── qmd-query-expansion-1.7B-q4_k_m.gguf
 │   └── qwen3-reranker-0.6b-q8_0.gguf
 ├── index.md                         # Directory index
@@ -244,12 +244,12 @@ memory78/
 | list | 3-level tag lookup    | Full document | None        |
 | wiki | Directory browsing (index.md) | Manual reading | None |
 
-### L1 Semantic Search (1 model download ~350MB)
+### L1 Semantic Search (1 model download ~64MB)
 
 | Mode     | Use Case              | Token Usage  | Dependencies             |
 |----------|-----------------------|--------------|--------------------------|
-| semantic | Vector similarity     | Full document | embeddinggemma-300M      |
-| hybrid   | text + semantic combo | Full document | embeddinggemma-300M      |
+| semantic | Vector similarity     | Full document | bge-base-zh-v1.5      |
+| hybrid   | text + semantic combo | Full document | bge-base-zh-v1.5      |
 
 ### L2 QMD Smart Search (3 model downloads ~2GB)
 
@@ -270,10 +270,10 @@ Automatically degrades by availability: qmd → hybrid → text.
 ```
 Install m78 → m78 model check → Shows L0, suggests upgrade steps
               ↓
-m78 model download 1 → Downloads embeddinggemma (~350MB)
+m78 model download 1 → Downloads bge-base-zh (~64MB)
 m78 embed build → Generates embeddings → semantic/hybrid search available
               ↓
-m78 model download 2 → Downloads query-expansion + reranker (~1.65GB)
+m78 model download 2 → Downloads query-expansion + reranker (~1.8GB)
 m78 search "keyword" --mode qmd → QMD search available
 ```
 
@@ -283,12 +283,12 @@ m78 add "Title" "Content"
 m78 search "keyword"              # text mode, no models needed
 
 # Step 2: One command to upgrade to L1 semantic search
-m78 model download 1            # Download embeddinggemma (~350MB)
+m78 model download 1            # Download bge-base-zh (~64MB)
 m78 embed build                 # Generate embeddings
 m78 search "natural language query" --mode semantic  # Enabled!
 
 # Step 3: One command to upgrade to L2 QMD
-m78 model download 2            # Download remaining models (~1.65GB)
+m78 model download 2            # Download remaining models (~1.8GB)
 m78 search "keyword" --mode qmd  # Saves 75-95% tokens
 ```
 
@@ -296,13 +296,13 @@ m78 search "keyword" --mode qmd  # Saves 75-95% tokens
 
 | Model File                              | Purpose          | Params | Size     | Used By                   |
 |-----------------------------------------|------------------|--------|----------|---------------------------|
-| embeddinggemma-300M-Q8_0.gguf          | Text embedding   | 300M   | ~350MB   | semantic / hybrid / qmd   |
-| qmd-query-expansion-1.7B-q4_k_m.gguf   | Query expansion  | 1.7B   | ~1GB     | qmd                       |
-| qwen3-reranker-0.6b-q8_0.gguf          | Result reranking | 0.6B   | ~650MB   | qmd                       |
+| bge-base-zh-v1.5-q4_k_m.gguf          | Text embedding   | 110M   | ~64MB   | semantic / hybrid / qmd   |
+| qmd-query-expansion-1.7B-q4_k_m.gguf   | Query expansion  | 1.7B   | ~1.2GB     | qmd                       |
+| qwen3-reranker-0.6b-q8_0.gguf          | Result reranking | 0.6B   | ~610MB   | qmd                       |
 
 **What each model does:**
 
-- **Text Embedding (embeddinggemma)**: Converts text to numeric vectors, so semantically similar terms like "routing mechanism" and "route handler" can match
+- **Text Embedding (bge-base-zh)**: Converts text to numeric vectors, so semantically similar terms like "routing mechanism" and "route handler" can match
 - **Query Expansion (query-expansion)**: Expands short queries into multiple variants, e.g. "routing" → ["routing mechanism", "route handler", "API routing"], improving recall
 - **Result Reranking (reranker)**: Reorders search results to put the most relevant ones first
 
