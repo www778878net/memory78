@@ -1,0 +1,71 @@
+name: Build Windows m78.exe
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to publish the Windows binary to"
+        required: true
+        default: "0.2.1"
+      features:
+        description: "cargo features"
+        required: true
+        default: "qmd"
+      cnb_ref:
+        description: "cnb source branch or commit"
+        required: false
+        default: "main"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout this workflow repo
+        uses: actions/checkout@v4
+
+      - name: Clone cnb private source
+        shell: pwsh
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+        run: |
+          git clone --depth 1 --branch "${{ inputs.cnb_ref }}" `
+            "https://cnb:${env:CNB_TOKEN}@cnb.cool/778878/memory78cli.git" src
+
+      - name: Install Rust MSVC toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          target: x86_64-pc-windows-msvc
+
+      - name: Cargo build release
+        working-directory: src
+        run: cargo build --release --target x86_64-pc-windows-msvc --features ${{ inputs.features }}
+
+      - name: Package Windows zip
+        shell: pwsh
+        id: pkg
+        run: |
+          $triple = "x86_64-pc-windows-msvc"
+          $exe = "src\target\$triple\release\m78.exe"
+          if (-not (Test-Path $exe)) { throw "artifact not found: $exe" }
+          $ver = "${{ inputs.release_tag }}"
+          $zip = "m78-v$ver-windows-x86_64.zip"
+          Compress-Archive -Path $exe -DestinationPath $zip -Force
+          Get-Item $zip | Select-Object FullName,Length
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      - name: Upload CI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: m78-windows-${{ inputs.release_tag }}
+          path: ${{ steps.pkg.outputs.zip }}
+
+      - name: Publish to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.release_tag }}" "${{ steps.pkg.outputs.zip }}" `
+            --repo www778878net/memory78 --clobber
