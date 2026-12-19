@@ -37,18 +37,23 @@ AI 加载此 skill 时，自动检测平台并写入对应配置文件：
 
 ## ⚠️ 编译说明（重要）
 
-默认构建**不包含** embedding / model / embed 子命令，需要带 feature flag：
+三个构建层级，按需要选 feature：
 
 ```bash
-# 无 embedding（默认，只有 text 模式 + FTS5）
+# 默认（已带 embedding：bge L1 语义搜索 + 模型管理）
 cargo build --release
 
-# 完整功能（语义搜索 + QMD + 模型管理）
-cargo build --release --features embedding
+# 完整功能（再加 QMD：查询扩展 + reranker 精排）
+cargo build --release --features qmd
+
+# 去掉 embedding（只留 text 模式 + FTS5）
+cargo build --release --no-default-features
 ```
 
-**没有 embedding feature 时**：`model` / `embed` 子命令不存在，搜索只能用 `text` 模式。
-**有 embedding feature 时**：解锁 `semantic` / `hybrid` / `qmd` 模式，以及 `model` / `embed` / `scan` 子命令。
+**feature 门控**：
+- 无 embedding：`model` / `embed` 子命令不存在，搜索只能用 `text` 模式。
+- `embedding`（默认）：解锁 `semantic` / `hybrid` 模式，以及 `model` / `embed` / `scan` 子命令。
+- `qmd`（= embedding + 两个 L2 模型）：再解锁 `qmd` 模式。
 
 ---
 
@@ -122,10 +127,10 @@ m78 search "错误处理" --apisys ehs --apimicro api
 | text | SQLite FTS5 全文搜索 | 完整文档 | 无 |
 | semantic | 向量余弦相似度 | 完整文档 | **L1 embedding 模型** |
 | hybrid | FTS5 + 向量结合（推荐默认） | 完整文档 | **L1 embedding 模型** |
-| qmd | 片段索引 + 重排序（三阶段占位实现） | **节省 75-95%** | **L2 query-expansion + reranker** |
+| qmd | 查询扩展 + 向量召回 + reranker 精排 | **节省 75-95%** | **L2 query-expansion + reranker** |
 | auto | 自动降级到可用最高级别 | 按可用级别 | 自动检测 |
 
-> **关于 qmd 的说明**：目前实现为占位版本——查询扩展是规则同义词、重排序是相似度评分，未集成 LLM 推理。片段提取器已生效（从候选文档截取 200 字符相关片段）。真正 LLM 重排序待集成 candle-gguf 或 llama-cpp-rs。
+> **关于 qmd 的说明**：三阶段已接入真实本地推理——query-expansion 生成 `vec`/`hyde` 变体进向量召回，reranker 标题+全文交叉编码精排（rerank 0.7 + 向量 0.3 融合）；模型缺失或加载失败时回退规则扩展与词面重叠兜底，不阻断检索。片段提取器仅用于结果展示。
 
 ---
 
@@ -133,14 +138,15 @@ m78 search "错误处理" --apisys ehs --apimicro api
 
 ```bash
 # L0（基础）：只有 text 模式 + FTS5
-cargo build --release
+cargo build --release --no-default-features
 
-# L1（语义搜索）：开启 hybrid / semantic 模式
-cargo build --release --features embedding
+# L1（语义搜索）：开启 hybrid / semantic 模式（默认构建已含 embedding）
+cargo build --release
 m78 model download 1    # 下载 bge-base-zh-v1.5-q4_k_m.gguf (~64MB, 中文效果好)
 m78 embed build         # 为所有条目生成嵌入向量
 
-# L2（QMD 智能搜索）：片段级索引 + 重排序
+# L2（QMD 智能搜索）：查询扩展 + 向量召回 + reranker 精排
+cargo build --release --features qmd
 m78 model download 2    # 再下载 query-expansion (~1.2GB) + reranker (~610MB)
 ```
 
