@@ -137,7 +137,7 @@ cargo build --release
 
 # L1（语义搜索）：开启 hybrid / semantic 模式
 cargo build --release --features embedding
-m78 model download 1    # 下载 bge-base-zh-v1.5-q4_k_m.gguf (~61MB, 中文效果好)
+m78 model download 1    # 下载 bge-base-zh-v1.5-q4_k_m.gguf (~64MB, 中文效果好)
 m78 embed build         # 为所有条目生成嵌入向量
 
 # L2（QMD 智能搜索）：片段级索引 + 重排序
@@ -153,7 +153,6 @@ m78 model download 2    # 再下载 query-expansion (~1.2GB) + reranker (~610MB)
 | 优先级 | 模型 | 适用场景 |
 |--------|------|----------|
 | 1 | `bge-base-zh-v1.5-q4_k_m.gguf` | **默认**，中文 + Rust 代码效果好 |
-| 2 | `bge-base-zh-v1.5-q8_0.gguf` | 中文高精度版本 |
 
 ### INI 配置覆盖
 
