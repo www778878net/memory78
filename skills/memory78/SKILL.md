@@ -78,7 +78,7 @@ m78 delete <id>
 | list | 列出记忆 | `m78 list --limit 10` | 基础 |
 | search | 搜索记忆 | `m78 search "关键词" --mode hybrid` | 基础 |
 | get | 获取详情 | `m78 get <id>` | 基础 |
-| delete | 删除记忆 | `m78 delete <id>` | 基础 |
+| delete | 删除记忆（db 条目 + 同步清双写 MD） | `m78 delete <id>` | 基础 |
 | import | 导入目录下所有 .md 文件 | `m78 import --dir .,\crates,/docs` | 基础 |
 | export | 导出数据 | `m78 export` | 基础 |
 | daily | 每日日志 | `m78 daily "内容"` | 基础 |
