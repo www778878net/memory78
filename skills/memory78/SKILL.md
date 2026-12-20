@@ -83,7 +83,7 @@ m78 delete <id>
 | export | 导出数据 | `m78 export` | 基础 |
 | daily | 每日日志 | `m78 daily "内容"` | 基础 |
 | scan | 扫描目录问题（重名等） | `m78 scan --fix` | embedding feature |
-| digest | 提炼短期知识到 mid 层 | `m78 digest` | 基础 |
+| digest | 分层提炼（short / `--mid` / `--long`）；产物写 MD 同时落库，按标题覆盖去重 | `m78 digest` / `m78 digest --mid` / `m78 digest --long` | 基础 |
 | model check | 检查搜索级别和模型状态 | `m78 model check` | embedding feature |
 | model download | 下载模型 | `m78 model download 1` | embedding feature |
 | model list | 列出所有模型及下载状态 | `m78 model list` | embedding feature |
@@ -187,7 +187,8 @@ embedding_path = bge-base-zh-v1.5-q4_k_m.gguf
 | `system/wait/` | 0.7 | 待确认草稿 |
 | `system/static/daily/` 或 `memo/` | 0.95 | 日结，但可能重复 |
 | `system/static/short/` | 0.85 | 短期提炼，质量中等 |
-| `system/static/mid/` / `long/` | 1.0 | 手工精选，最高权重 |
+| `system/static/mid/` | 0.9 | 中期合并 |
+| `system/static/long/` | 1.0 | 长期精选，最高权重 |
 | `other/` 任意目录 | 1.0 | 默认 |
 
 ---
@@ -216,7 +217,7 @@ memory78/
 ```
 
 **文件是 source of truth**，SQLite DB 是派生索引（含 FTS5 全文 + 向量 JSON + SHA256 content_hash）。
-import 时比对 SHA256 判定变化，避免重复重嵌入。
+`daily` 与 `digest`（short/mid/long）写入口径为 **MD 与 db 同时写**；digest 落库按标题覆盖去重，重跑不产生重复条目。import 时比对 SHA256 判定变化，避免重复重嵌入。
 
 ---
 
