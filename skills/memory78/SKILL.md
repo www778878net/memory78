@@ -127,10 +127,10 @@ m78 search "错误处理" --apisys ehs --apimicro api
 | text | SQLite FTS5 全文搜索 | 完整文档 | 无 |
 | semantic | 向量余弦相似度 | 完整文档 | **L1 embedding 模型** |
 | hybrid | FTS5 + 向量结合（推荐默认） | 完整文档 | **L1 embedding 模型** |
-| qmd | 查询扩展 + 向量召回 + reranker 精排 | **节省 75-95%** | **L2 query-expansion + reranker** |
+| qmd | 查询扩展 + 关键词/FTS + 向量召回 + reranker 精排 | **节省 75-95%** | **L2 query-expansion + reranker** |
 | auto | 自动降级到可用最高级别 | 按可用级别 | 自动检测 |
 
-> **关于 qmd 的说明**：三阶段已接入真实本地推理——query-expansion 生成 `vec`/`hyde` 变体进向量召回，reranker 标题+全文交叉编码精排（rerank 0.7 + 向量 0.3 融合）；模型缺失或加载失败时回退规则扩展与词面重叠兜底，不阻断检索。片段提取器仅用于结果展示。
+> **关于 qmd 的说明**：三阶段已接入真实本地推理——query-expansion 分流 `lex`（FTS 关键词路）与 `vec`/`hyde`（向量召回），原始 query + lex 变体的 FTS 命中并入候选；reranker 标题+全文交叉编码精排（rerank 0.7 + 向量 0.3 融合）；模型缺失或加载失败时回退规则扩展与词面重叠兜底，不阻断检索。片段提取器仅用于结果展示。
 
 ---
 
