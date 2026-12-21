@@ -107,6 +107,8 @@ m78 import --dir m78project/system/static/short # 只扫短期目录
 
 ## MCP 接入（给 AI agent 调用）
 
+> 分工：本技能（Skill）负责规则、分类与写入（CLI）；MCP 连接器只做只读检索。选型与两种形态的关系见根目录 `README.md` 的「AI 编码助手集成」。
+
 `m78 mcp` 以 stdio 启动 MCP server，JSON-RPC 2.0 逐行收发；宿主 agent 直接调检索工具，不必把整库塞进上下文。
 
 ### 暴露的只读工具
@@ -122,21 +124,45 @@ m78 import --dir m78project/system/static/short # 只扫短期目录
 
 ### 宿主配置（stdio）
 
+`command` 指向 m78 二进制，`args` 固定 `["mcp"]`；`cwd` 可选，仅辅助向上查找 `docs/config/memory78.ini`。
+
+**Windows：**
+
+```json
+{
+  "mcpServers": {
+    "m78": {
+      "command": "C:\\Users\\<you>\\bin\\m78.exe",
+      "args": ["mcp"],
+      "env": {
+        "MEMORY78_PATH": "C:\\Users\\<you>\\memory78",
+        "MEMORY78_MODELS_PATH": "C:\\Users\\<you>\\memory78\\models"
+      }
+    }
+  }
+}
+```
+
+**Linux / macOS：**
+
 ```json
 {
   "mcpServers": {
     "m78": {
       "command": "/absolute/path/to/m78",
       "args": ["mcp"],
-      "env": { "MEMORY78_PATH": "/absolute/path/to/memory78" },
+      "env": {
+        "MEMORY78_PATH": "/absolute/path/to/memory78",
+        "MEMORY78_MODELS_PATH": "/absolute/path/to/memory78/models"
+      },
       "cwd": "/absolute/path/to/project-dir（可选，仅辅助查找 ini）"
     }
   }
 }
 ```
 
-- `command`：m78 二进制路径；`args`：固定 `["mcp"]`。
-- `cwd`：可选项目目录，仅辅助向上查找 `docs/config/memory78.ini`。库定位顺序：`MEMORY78_PATH` → 配置文件（项目 `docs/config/memory78.ini` → 当前目录 `memory78.ini` → 家目录 `~/.config/memory78.ini`）→ 项目根既有库 → 内置默认 `$HOME/.memory78`；连接器没有 `cwd` 字段时，用环境变量 `MEMORY78_PATH` 指定库。
+- 库定位顺序：`MEMORY78_PATH` → 配置文件（项目 `docs/config/memory78.ini` → 当前目录 `memory78.ini` → 家目录 `~/.config/memory78.ini`）→ 项目根既有库 → 内置默认 `$HOME/.memory78`；连接器没有 `cwd` 字段时，用环境变量 `MEMORY78_PATH` 指定库。
+- 模型目录优先 `MEMORY78_MODELS_PATH`（目录存在则用），兜底为库目录下的 `models/`；两个环境变量都可选，留空走内置默认路径。
 - 其它支持 stdio MCP 的宿主（Cursor / Trae / CodeBuddy 等）字段同理。
 
 ### 只读边界

@@ -35,7 +35,16 @@ AI：好的，已完成。关于这个功能有几点知识我帮你存一下：
 
 **Windows:** 下载 `m78.exe`，放到项目目录或添加到 PATH。
 
+**Linux / macOS:** 下载对应平台二进制，放到目录或加入 PATH。
+
 **Claude Skill:** 复制 `skills/memory78` 目录到 `.claude/skills/`。
+
+### 部署形态与首次接入
+
+- **终端用户不需要编译链**：Release 包已提供编译好的二进制，无需安装 Rust、LLVM 或编译器；模型由 `m78 model download` 首次使用时下载（L1 约 64MB，L2 再加约 1.8GB）。
+- **接入 AI 的两种形态**见上文「AI 编码助手集成」：技能负责规则与写入，MCP 连接器负责只读检索。
+- **现状**：在支持 MCP 的宿主上，首次接入连接器需手动填写一次二进制命令路径与 `mcp` 参数；配好后 AI 自动调用，无需每次敲命令。
+- **规划方向**：连接器配置随技能 / 插件包一并带出，安装时一次性写好，用户最多授权一次，不再手动填路径。
 
 ## 快速开始
 
@@ -118,10 +127,20 @@ m78 add "配置说明" "数据库配置..." project config db
 
 ### 4. AI 编码助手集成
 
-两种方式让 AI 接入知识库：
+m78 对 AI 有两种接入形态，**不是二选一，而是两层分工**：
 
-- **Claude Skill**：复制 `skills/memory78` 目录到 `.claude/skills/`，AI 按技能说明调用 CLI。
-- **MCP server**：`m78 mcp` 以 stdio 暴露只读检索工具，供支持 MCP 的宿主直接调用（详见下文「MCP 接入」）。
+| | **技能（Skill）** | **连接器（MCP server）** |
+|---|---|---|
+| 本质 | 提示词规则文档（`skills/memory78`、`memory78-for-ai.md`）：告诉 AI 什么时候记、怎么分类、命令口径 | 把 `m78 mcp` 常驻成一个 MCP server，向宿主暴露只读检索工具 |
+| 提供能力 | 规则、分类、**写入口径**、CLI 用法 | 只读检索通道：`search / list / get / review` |
+| 依赖 | 宿主能跑命令行 | 宿主支持 stdio MCP |
+| 写入 | `add / daily / digest / mark / delete` 走 CLI | MCP **不提供写工具**，避免 agent 自动改库 |
+
+**怎么选：**
+
+- 宿主支持 MCP（豆包、Cursor、Trae、Claude Desktop、CodeBuddy 等）→ 用 **MCP 连接器**做只读检索；规则与写入仍由 **技能 / CLI** 承担，两者可并存。
+- 宿主只能跑命令行、不支持 MCP → 只装 **技能**，由 AI 用 CLI 调 `m78`。
+- 首次接入 MCP 连接器需配置一次（二进制命令路径 + `mcp` 参数）；配好之后 AI 调用自动完成，无需每次敲命令。详见下文「MCP 接入」。
 
 ## 命令详解
 
@@ -238,6 +257,8 @@ m78 mcp
 
 - stdio 通信：stdin 逐行读 JSON-RPC 请求，stdout 回协议帧；子命令无额外参数。
 - 库定位：`MEMORY78_PATH` → 配置文件（项目 `docs/config/memory78.ini` → 当前目录 `memory78.ini` → 家目录 `~/.config/memory78.ini`）→ 项目根既有库 → 内置默认 `$HOME/.memory78`，不依赖宿主工作目录；连接器无 `cwd` 字段时，要指向特定库就在连接器环境变量里设 `MEMORY78_PATH`。
+- 模型目录：优先环境变量 `MEMORY78_MODELS_PATH`（目录存在则用），兜底为库目录下的 `models/`；模型未下载时，语义 / QMD 模式自动回退到可用级别。
+- 两个环境变量都可选：不设 `MEMORY78_PATH` 时落到内置默认 `$HOME/.memory78`，不设 `MEMORY78_MODELS_PATH` 时模型放在库目录的 `models/` 下。
 
 ### 暴露的工具（只读）
 
@@ -252,7 +273,26 @@ m78 mcp
 
 ### 宿主配置
 
-Claude Desktop / Claude Code（`claude_desktop_config.json` 或项目 `.mcp.json`）：
+Claude Desktop / Claude Code（`claude_desktop_config.json` 或项目 `.mcp.json`），其它支持 stdio MCP 的宿主（Cursor / Trae / CodeBuddy 等）字段同理。`command` 指向 m78 二进制，`args` 固定为 `["mcp"]`；`cwd` 仅在需要按项目 ini 定位时配置。
+
+**Windows：**
+
+```json
+{
+  "mcpServers": {
+    "m78": {
+      "command": "C:\\Users\\<you>\\bin\\m78.exe",
+      "args": ["mcp"],
+      "env": {
+        "MEMORY78_PATH": "C:\\Users\\<you>\\memory78",
+        "MEMORY78_MODELS_PATH": "C:\\Users\\<you>\\memory78\\models"
+      }
+    }
+  }
+}
+```
+
+**Linux / macOS：**
 
 ```json
 {
@@ -260,14 +300,17 @@ Claude Desktop / Claude Code（`claude_desktop_config.json` 或项目 `.mcp.json
     "m78": {
       "command": "/absolute/path/to/m78",
       "args": ["mcp"],
-      "env": { "MEMORY78_PATH": "/absolute/path/to/memory78" },
+      "env": {
+        "MEMORY78_PATH": "/absolute/path/to/memory78",
+        "MEMORY78_MODELS_PATH": "/absolute/path/to/memory78/models"
+      },
       "cwd": "/absolute/path/to/project-dir（可选，仅辅助查找 ini）"
     }
   }
 }
 ```
 
-其它支持 stdio MCP 的宿主（Cursor / Trae / CodeBuddy 等）同理：`command` 指向 m78 二进制，`args` 为 `["mcp"]`；指向特定库用环境变量 `MEMORY78_PATH`，`cwd` 仅在需要按项目 ini 定位时配置。
+> 路径里的 `<you>`、`/absolute/path/to/...` 替换为实际安装位置；`env` 内两个变量均可留空，留空即走上面的内置默认路径。
 
 ### 只读边界
 

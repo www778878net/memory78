@@ -19,7 +19,16 @@ Download from [Releases](https://github.com/www778878net/memory78/releases).
 
 **Windows:** Download `m78.exe`, place in project directory or add to PATH.
 
+**Linux / macOS:** Download the matching binary, place it in a directory or add to PATH.
+
 **Claude Skill:** Copy `skills/memory78` directory to `.claude/skills/`.
+
+### Deployment & First Setup
+
+- **No toolchain required for end users:** the Release ships prebuilt binaries — no Rust, LLVM, or compiler needed. Models are downloaded on first use via `m78 model download` (L1 ~64MB; L2 adds ~1.8GB).
+- **Two ways to connect an AI** are described under "AI Coding Assistant Integration" above: the skill handles rules and writes, the MCP connector handles read-only retrieval.
+- **Current state:** on an MCP-capable host, the connector's binary path and `mcp` argument are filled in once during first setup; afterward the AI calls tools automatically, no manual command each time.
+- **Planned:** the connector config will ship with the skill / plugin package and be written once during install, so the user only authorizes once instead of entering the path manually.
 
 ## Quick Start
 
@@ -102,10 +111,20 @@ m78 add "Config" "Database config..." project config db
 
 ### 4. AI Coding Assistant Integration
 
-Two ways to connect an AI agent to the knowledge base:
+There are two integration forms — **not either/or, but two layers of responsibility**:
 
-- **Claude Skill**: copy `skills/memory78` to `.claude/skills/`; the agent calls the CLI per the skill.
-- **MCP server**: `m78 mcp` exposes read-only search tools over stdio for MCP-compatible hosts (see "MCP Integration" below).
+| | **Skill** | **Connector (MCP server)** |
+|---|---|---|
+| What it is | Prompt/rule docs (`skills/memory78`, `memory78-for-ai.md`): when to record, how to classify, CLI conventions | Runs `m78 mcp` as a persistent MCP server, exposing read-only retrieval tools to the host |
+| Provides | Rules, classification, **write conventions**, CLI usage | Read-only retrieval: `search / list / get / review` |
+| Requires | Host can run the command line | Host supports stdio MCP |
+| Writes | `add / daily / digest / mark / delete` go through the CLI | MCP exposes **no write tools**, to prevent the agent from mutating the library |
+
+**How to choose:**
+
+- MCP-capable hosts (Doubao, Cursor, Trae, Claude Desktop, CodeBuddy, etc.) → use the **MCP connector** for read-only retrieval; the skill / CLI still handles rules and writes. The two coexist.
+- Hosts that only run the command line and don't support MCP → install the **skill** only; the agent calls `m78` via the CLI.
+- On first setup, the MCP connector is configured once (binary command path + `mcp` argument); afterward the AI calls tools automatically. See "MCP Integration" below.
 
 ## Command Reference
 
@@ -222,6 +241,8 @@ m78 mcp
 
 - stdio: read JSON-RPC requests line by line on stdin, write protocol frames to stdout; no extra arguments.
 - Library location: `MEMORY78_PATH` → config file (project `docs/config/memory78.ini` → `memory78.ini` in cwd → home `~/.config/memory78.ini`) → existing project-root db → built-in default `$HOME/.memory78`; it does not depend on the host working directory. If the connector has no `cwd` field, set `MEMORY78_PATH` in the connector env to point at a specific library.
+- Model directory: prefers the `MEMORY78_MODELS_PATH` env var (used if the directory exists), falling back to `models/` under the library directory. When models are missing, semantic / QMD modes degrade automatically to the highest available level.
+- Both env vars are optional: without `MEMORY78_PATH` it falls back to the built-in `$HOME/.memory78`; without `MEMORY78_MODELS_PATH` models live under the library's `models/`.
 
 ### Exposed tools (read-only)
 
@@ -236,7 +257,26 @@ Protocol methods: `initialize` / `ping` / `tools/list` / `tools/call`. Returned 
 
 ### Host config (stdio)
 
-Claude Desktop / Claude Code (`claude_desktop_config.json` or project `.mcp.json`):
+Claude Desktop / Claude Code (`claude_desktop_config.json` or project `.mcp.json`); other stdio MCP hosts (Cursor / Trae / CodeBuddy, etc.) follow the same shape. `command` points to the binary, `args` is fixed to `["mcp"]`; set `cwd` only when resolving via a project ini is needed.
+
+**Windows:**
+
+```json
+{
+  "mcpServers": {
+    "m78": {
+      "command": "C:\\Users\\<you>\\bin\\m78.exe",
+      "args": ["mcp"],
+      "env": {
+        "MEMORY78_PATH": "C:\\Users\\<you>\\memory78",
+        "MEMORY78_MODELS_PATH": "C:\\Users\\<you>\\memory78\\models"
+      }
+    }
+  }
+}
+```
+
+**Linux / macOS:**
 
 ```json
 {
@@ -244,14 +284,17 @@ Claude Desktop / Claude Code (`claude_desktop_config.json` or project `.mcp.json
     "m78": {
       "command": "/absolute/path/to/m78",
       "args": ["mcp"],
-      "env": { "MEMORY78_PATH": "/absolute/path/to/memory78" },
+      "env": {
+        "MEMORY78_PATH": "/absolute/path/to/memory78",
+        "MEMORY78_MODELS_PATH": "/absolute/path/to/memory78/models"
+      },
       "cwd": "/absolute/path/to/project-dir (optional, ini lookup only)"
     }
   }
 }
 ```
 
-Other stdio MCP hosts (Cursor / Trae / CodeBuddy, etc.) follow the same shape: `command` points to the binary, `args` is `["mcp"]`; use the `MEMORY78_PATH` env to point at a specific library, and set `cwd` only when resolving via a project ini is needed.
+> Replace `<you>` and `/absolute/path/to/...` with real paths; both `env` entries can be omitted to use the built-in defaults above.
 
 ### Read-only boundary
 
