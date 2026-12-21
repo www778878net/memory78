@@ -25,7 +25,7 @@ Download from [Releases](https://github.com/www778878net/memory78/releases).
 
 ### Deployment & First Setup
 
-- **No toolchain required for end users:** the Release ships prebuilt binaries — no Rust, LLVM, or compiler needed. Models are downloaded on first use via `m78 model download` (L1 ~64MB; L2 adds ~1.8GB).
+- **No toolchain required for end users:** the Release ships prebuilt binaries — no Rust, LLVM, or compiler needed. Models are fetched on demand the first time semantic / QMD search runs (L1 ~64MB; L2 adds ~1.8GB), or pre-downloaded manually with `m78 model download`; downloads support resuming from a breakpoint. The Linux binary statically links OpenSSL and does not depend on a system libssl.
 - **Two ways to connect an AI** are described under "AI Coding Assistant Integration" above: the skill handles rules and writes, the MCP connector handles read-only retrieval.
 - **Current state:** on an MCP-capable host, the connector's binary path and `mcp` argument are filled in once during first setup; afterward the AI calls tools automatically, no manual command each time.
 - **Planned:** the connector config will ship with the skill / plugin package and be written once during install, so the user only authorizes once instead of entering the path manually.
