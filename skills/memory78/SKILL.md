@@ -91,6 +91,7 @@ m78 delete <id>
 | embed build | 为所有条目前生成嵌入向量 | `m78 embed build` | embedding feature |
 | embed status | 查看已嵌入/未嵌入统计 | `m78 embed status` | embedding feature |
 | embed rebuild | 重建所有嵌入向量（换模型后使用） | `m78 embed rebuild` | embedding feature |
+| mcp | 启动 MCP stdio server，暴露只读 search/get/list/review；写闸门仍走 CLI | `m78 mcp` | 基础 |
 
 ### import 多目录导入
 
@@ -101,6 +102,45 @@ m78 import --dir .                              # 当前项目全部
 m78 import --dir .,/workspace/crates,/other/project  # 多项目
 m78 import --dir m78project/system/static/short # 只扫短期目录
 ```
+
+---
+
+## MCP 接入（给 AI agent 调用）
+
+`m78 mcp` 以 stdio 启动 MCP server，JSON-RPC 2.0 逐行收发；宿主 agent 直接调检索工具，不必把整库塞进上下文。
+
+### 暴露的只读工具
+
+| 工具 | 入参 | 说明 |
+|------|------|------|
+| `search` | `query`（必填）、`mode`（text/semantic/hybrid/qmd/auto，默认 hybrid）、`limit`、`apisys`/`apimicro`/`apiobj`/`tags` | 检索当前有效记忆；相关度召回，档内 已审 > 来源 > 时间新 |
+| `get` | `id` | 条目详情（闭环字段、关系边） |
+| `list` | `limit` | active 记忆，更新时间倒序 |
+| `review` | `limit` | 待审清单（待确认/待归并/失效/疑似重复），只出清单不归并 |
+
+协议方法：`initialize` / `ping` / `tools/list` / `tools/call`；返回条目不回放大向量。
+
+### 宿主配置（stdio）
+
+```json
+{
+  "mcpServers": {
+    "m78": {
+      "command": "/absolute/path/to/m78",
+      "args": ["mcp"],
+      "cwd": "/absolute/path/to/project-dir"
+    }
+  }
+}
+```
+
+- `command`：m78 二进制路径；`args`：固定 `["mcp"]`。
+- `cwd`：项目目录，用于按 `docs/config/memory78.ini` 定位对应库；跨项目时改这里。
+- 其它支持 stdio MCP 的宿主（Cursor / Trae / CodeBuddy 等）字段同理。
+
+### 只读边界
+
+MCP 只暴露检索与清单；`add` / `daily` / `digest` / `mark` / `delete` / `import` 仍走 CLI，由人审触发，MCP 不提供写工具。
 
 ---
 

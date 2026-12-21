@@ -118,7 +118,10 @@ m78 add "配置说明" "数据库配置..." project config db
 
 ### 4. AI 编码助手集成
 
-配置为 Claude Skill 后，AI 自动管理知识。
+两种方式让 AI 接入知识库：
+
+- **Claude Skill**：复制 `skills/memory78` 目录到 `.claude/skills/`，AI 按技能说明调用 CLI。
+- **MCP server**：`m78 mcp` 以 stdio 暴露只读检索工具，供支持 MCP 的宿主直接调用（详见下文「MCP 接入」）。
 
 ## 命令详解
 
@@ -222,6 +225,57 @@ m78 list --limit 10 --order desc
 ### get / delete / import / export / daily / scan
 
 详见 `--help`。
+
+## MCP 接入（给 AI agent 调用）
+
+`m78 mcp` 以 stdio 方式启动一个 MCP（Model Context Protocol）server，宿主 agent 通过 JSON-RPC 2.0 调用检索工具，无需把整库文档塞进上下文。
+
+### 启动
+
+```bash
+m78 mcp
+```
+
+- stdio 通信：stdin 逐行读 JSON-RPC 请求，stdout 回协议帧；子命令无额外参数。
+- 库定位：继承宿主进程工作目录，按 `docs/config/memory78.ini` → `memory78.ini` → `~/.config/memory78.ini` 顺序定位；在宿主配置里用 `cwd` 指定项目目录即可指向对应库。
+
+### 暴露的工具（只读）
+
+| 工具 | 入参 | 说明 |
+|------|------|------|
+| `search` | `query`（必填）、`mode`（text/semantic/hybrid/qmd/auto，默认 hybrid）、`limit`、`apisys`/`apimicro`/`apiobj`/`tags` 过滤 | 检索当前有效记忆；相关度召回，档内按 人工确认 > 来源等级 > 时间新 仲裁 |
+| `get` | `id` | 取条目详情（含闭环字段、关系边） |
+| `list` | `limit` | 列出 active 记忆，按更新时间倒序 |
+| `review` | `limit` | 待审清单（待确认 / 待归并 / 失效 / 疑似重复），只出清单，不自动归并 |
+
+协议方法：`initialize` / `ping` / `tools/list` / `tools/call`。返回条目不回放大向量。
+
+### 宿主配置
+
+Claude Desktop / Claude Code（`claude_desktop_config.json` 或项目 `.mcp.json`）：
+
+```json
+{
+  "mcpServers": {
+    "m78": {
+      "command": "/absolute/path/to/m78",
+      "args": ["mcp"],
+      "cwd": "/absolute/path/to/project-dir"
+    }
+  }
+}
+```
+
+其它支持 stdio MCP 的宿主（Cursor / Trae / CodeBuddy 等）同理：`command` 指向 m78 二进制，`args` 为 `["mcp"]`；需要指定库时配 `cwd` 指向项目目录。
+
+### 只读边界
+
+- MCP 只暴露 `search` / `get` / `list` / `review` 检索与清单。
+- 写入动作 `add` / `daily` / `digest` / `mark` / `delete` / `import` 仍走 CLI，由人审触发；MCP 不提供写工具，避免 agent 自动改库。
+
+### 自检
+
+连上后 `tools/list` 应列出上述 4 个工具；调 `search` 传 `{"query": "测试"}` 能返回条目 JSON 即接入成功。
 
 ## 数据存储
 

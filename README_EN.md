@@ -102,7 +102,10 @@ m78 add "Config" "Database config..." project config db
 
 ### 4. AI Coding Assistant Integration
 
-Configure as Claude Skill, AI automatically manages knowledge.
+Two ways to connect an AI agent to the knowledge base:
+
+- **Claude Skill**: copy `skills/memory78` to `.claude/skills/`; the agent calls the CLI per the skill.
+- **MCP server**: `m78 mcp` exposes read-only search tools over stdio for MCP-compatible hosts (see "MCP Integration" below).
 
 ## Command Reference
 
@@ -206,6 +209,56 @@ m78 list --limit 10 --order desc
 ### get / delete / import / export / daily / scan
 
 See `--help` for details.
+
+## MCP Integration (for AI agents)
+
+`m78 mcp` starts an MCP (Model Context Protocol) server over stdio. The host agent calls retrieval tools via JSON-RPC 2.0 without loading the whole library into context.
+
+### Start
+
+```bash
+m78 mcp
+```
+
+- stdio: read JSON-RPC requests line by line on stdin, write protocol frames to stdout; no extra arguments.
+- Library location: inherits the host working directory, resolved in order `docs/config/memory78.ini` → `memory78.ini` → `~/.config/memory78.ini`; set `cwd` in the host config to point at a project.
+
+### Exposed tools (read-only)
+
+| Tool | Inputs | Description |
+|------|--------|-------------|
+| `search` | `query` (required), `mode` (text/semantic/hybrid/qmd/auto, default hybrid), `limit`, `apisys`/`apimicro`/`apiobj`/`tags` filters | Retrieve active memories; ranked by relevance, within a tier by reviewed > source > recency |
+| `get` | `id` | Full entry detail (closed-loop fields, relation edges) |
+| `list` | `limit` | Active memories, newest updated first |
+| `review` | `limit` | Review queue (pending / to merge / expired / near-duplicates); list only, no auto-merge |
+
+Protocol methods: `initialize` / `ping` / `tools/list` / `tools/call`. Returned entries do not include the raw embedding vector.
+
+### Host config (stdio)
+
+Claude Desktop / Claude Code (`claude_desktop_config.json` or project `.mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "m78": {
+      "command": "/absolute/path/to/m78",
+      "args": ["mcp"],
+      "cwd": "/absolute/path/to/project-dir"
+    }
+  }
+}
+```
+
+Other stdio MCP hosts (Cursor / Trae / CodeBuddy, etc.) follow the same shape: `command` points to the binary, `args` is `["mcp"]`; set `cwd` to the project directory when a specific library is needed.
+
+### Read-only boundary
+
+MCP exposes only `search` / `get` / `list` / `review`. Writes — `add` / `daily` / `digest` / `mark` / `delete` / `import` — still go through the CLI under human review; MCP provides no write tools.
+
+### Self-check
+
+After connecting, `tools/list` should list the four tools above; calling `search` with `{"query": "test"}` returning entry JSON means it works.
 
 ## Data Storage
 
