@@ -128,14 +128,15 @@ m78 import --dir m78project/system/static/short # 只扫短期目录
     "m78": {
       "command": "/absolute/path/to/m78",
       "args": ["mcp"],
-      "cwd": "/absolute/path/to/project-dir"
+      "env": { "MEMORY78_PATH": "/absolute/path/to/memory78" },
+      "cwd": "/absolute/path/to/project-dir（可选，仅辅助查找 ini）"
     }
   }
 }
 ```
 
 - `command`：m78 二进制路径；`args`：固定 `["mcp"]`。
-- `cwd`：项目目录，用于按 `docs/config/memory78.ini` 定位对应库；跨项目时改这里。
+- `cwd`：可选项目目录，仅辅助向上查找 `docs/config/memory78.ini`。库定位顺序：`MEMORY78_PATH` → 配置文件（项目 `docs/config/memory78.ini` → 当前目录 `memory78.ini` → 家目录 `~/.config/memory78.ini`）→ 项目根既有库 → 内置默认 `$HOME/.memory78`；连接器没有 `cwd` 字段时，用环境变量 `MEMORY78_PATH` 指定库。
 - 其它支持 stdio MCP 的宿主（Cursor / Trae / CodeBuddy 等）字段同理。
 
 ### 只读边界

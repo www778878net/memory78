@@ -221,7 +221,7 @@ m78 mcp
 ```
 
 - stdio: read JSON-RPC requests line by line on stdin, write protocol frames to stdout; no extra arguments.
-- Library location: inherits the host working directory, resolved in order `docs/config/memory78.ini` → `memory78.ini` → `~/.config/memory78.ini`; set `cwd` in the host config to point at a project.
+- Library location: `MEMORY78_PATH` → config file (project `docs/config/memory78.ini` → `memory78.ini` in cwd → home `~/.config/memory78.ini`) → existing project-root db → built-in default `$HOME/.memory78`; it does not depend on the host working directory. If the connector has no `cwd` field, set `MEMORY78_PATH` in the connector env to point at a specific library.
 
 ### Exposed tools (read-only)
 
@@ -244,13 +244,14 @@ Claude Desktop / Claude Code (`claude_desktop_config.json` or project `.mcp.json
     "m78": {
       "command": "/absolute/path/to/m78",
       "args": ["mcp"],
-      "cwd": "/absolute/path/to/project-dir"
+      "env": { "MEMORY78_PATH": "/absolute/path/to/memory78" },
+      "cwd": "/absolute/path/to/project-dir (optional, ini lookup only)"
     }
   }
 }
 ```
 
-Other stdio MCP hosts (Cursor / Trae / CodeBuddy, etc.) follow the same shape: `command` points to the binary, `args` is `["mcp"]`; set `cwd` to the project directory when a specific library is needed.
+Other stdio MCP hosts (Cursor / Trae / CodeBuddy, etc.) follow the same shape: `command` points to the binary, `args` is `["mcp"]`; use the `MEMORY78_PATH` env to point at a specific library, and set `cwd` only when resolving via a project ini is needed.
 
 ### Read-only boundary
 

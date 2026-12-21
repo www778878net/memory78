@@ -237,7 +237,7 @@ m78 mcp
 ```
 
 - stdio 通信：stdin 逐行读 JSON-RPC 请求，stdout 回协议帧；子命令无额外参数。
-- 库定位：继承宿主进程工作目录，按 `docs/config/memory78.ini` → `memory78.ini` → `~/.config/memory78.ini` 顺序定位；在宿主配置里用 `cwd` 指定项目目录即可指向对应库。
+- 库定位：`MEMORY78_PATH` → 配置文件（项目 `docs/config/memory78.ini` → 当前目录 `memory78.ini` → 家目录 `~/.config/memory78.ini`）→ 项目根既有库 → 内置默认 `$HOME/.memory78`，不依赖宿主工作目录；连接器无 `cwd` 字段时，要指向特定库就在连接器环境变量里设 `MEMORY78_PATH`。
 
 ### 暴露的工具（只读）
 
@@ -260,13 +260,14 @@ Claude Desktop / Claude Code（`claude_desktop_config.json` 或项目 `.mcp.json
     "m78": {
       "command": "/absolute/path/to/m78",
       "args": ["mcp"],
-      "cwd": "/absolute/path/to/project-dir"
+      "env": { "MEMORY78_PATH": "/absolute/path/to/memory78" },
+      "cwd": "/absolute/path/to/project-dir（可选，仅辅助查找 ini）"
     }
   }
 }
 ```
 
-其它支持 stdio MCP 的宿主（Cursor / Trae / CodeBuddy 等）同理：`command` 指向 m78 二进制，`args` 为 `["mcp"]`；需要指定库时配 `cwd` 指向项目目录。
+其它支持 stdio MCP 的宿主（Cursor / Trae / CodeBuddy 等）同理：`command` 指向 m78 二进制，`args` 为 `["mcp"]`；指向特定库用环境变量 `MEMORY78_PATH`，`cwd` 仅在需要按项目 ini 定位时配置。
 
 ### 只读边界
 

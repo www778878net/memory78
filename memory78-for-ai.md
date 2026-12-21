@@ -35,13 +35,14 @@ export MEMORY78_PATH=/workspace
 memory78_path = /workspace
 ```
 
-**方式3：当前目录（默认）**
+**方式3：内置默认（无需配置）**
 
 ```bash
-# 如果当前目录有 memory78.db，直接用
-# 如果当前目录有 memory78/ 目录，用 memory78/memory78.db
-# 都没有则创建 memory78.db
+# env 与 ini 都没有时，落到代码写死的 $HOME/.memory78/memory78.db
+# 项目根已有 memory78.db 时优先沿用（兼容旧数据）
 ```
+
+完整顺序（高到低）：`MEMORY78_PATH` → `memory78.ini`（项目 `docs/config/` → 当前目录 → 家目录 `~/.config/`）→ 项目根既有库 → `$HOME/.memory78`。
 
 **推荐：用环境变量或配置文件，明确指定路径。**
 
