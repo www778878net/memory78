@@ -1,0 +1,80 @@
+name: Build Linux m78-server
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to publish the server package to"
+        required: true
+        default: "0.2.7"
+      features:
+        description: "cargo features"
+        required: true
+        default: "qmd,server"
+      cnb_ref:
+        description: "cnb source branch or commit"
+        required: false
+        default: "main"
+
+permissions:
+  contents: write
+
+jobs:
+  build-server:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this workflow repo
+        uses: actions/checkout@v4
+
+      - name: Clone cnb private source
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+        run: |
+          git clone --depth 1 --branch "${{ inputs.cnb_ref }}" \
+            "https://cnb:${CNB_TOKEN}@cnb.cool/778878/memory78cli.git" src
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libclang-dev clang \
+            build-essential perl make cmake ninja-build pkg-config
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo build release (server)
+        working-directory: src
+        run: cargo build --release --features "${{ inputs.features }}"
+
+      - name: Verify OpenSSL is statically linked
+        run: |
+          ldd src/target/release/m78 | grep -Ei 'ssl|crypto' \
+            && { echo 'ERROR: ELF still dynamically links libssl/libcrypto'; exit 1; } \
+            || echo 'OK: no dynamic libssl/libcrypto'
+
+      - name: Package server tar.gz
+        id: pkg
+        run: |
+          ver="${{ inputs.release_tag }}"
+          stage="/tmp/m78-server-pkg"
+          rm -rf "$stage"
+          mkdir -p "$stage/bin" "$stage/deploy"
+          cp src/target/release/m78 "$stage/bin/"
+          cp src/deploy/m78-server.service src/deploy/nginx-m78.conf src/deploy/README.md "$stage/deploy/"
+          tar -czf "m78-server-v${ver}-linux-x86_64.tar.gz" -C "$stage" .
+          ls -l "m78-server-v${ver}-linux-x86_64.tar.gz"
+          echo "pkg=m78-server-v${ver}-linux-x86_64.tar.gz" >> "$GITHUB_OUTPUT"
+
+      - name: Upload CI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: m78-server-linux-${{ inputs.release_tag }}
+          path: ${{ steps.pkg.outputs.pkg }}
+
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.release_tag }}" "${{ steps.pkg.outputs.pkg }}" \
+            --repo www778878net/memory78 --clobber
