@@ -304,6 +304,44 @@ MCP exposes only `search` / `get` / `list` / `review`. Writes — `add` / `daily
 
 After connecting, `tools/list` should list the four tools above; calling `search` with `{"query": "test"}` returning entry JSON means it works.
 
+## Remote hosted MCP (public instance, no local binary)
+
+Besides local stdio, m78 also offers a centralized hosted instance: users self-register, memory libraries are isolated by space (cid), and members of a space share read/write. No local binary or model download is needed; the AI host connects over HTTPS.
+
+### Connect
+
+1. **Register / log in for a token** (curl or any REST client):
+   - Register: `POST https://<host-domain>/api/register`, body `{"uname":"yourname","password":"password"}`, returns `token` / `uid` / `uname` / `cid`.
+   - Existing account: `POST /api/login`, same body, returns a new `token`.
+2. **Fill in the AI host's MCP connector**:
+   - Remote URL: `https://<host-domain>/mcp`
+   - Auth: Bearer Token, paste the `token` from the previous step.
+3. After connecting, `tools/list` should list five tools: `search` `get` `list` `review` `add`.
+
+### Spaces and sharing
+
+- Registration creates a personal space; the token binds to the current space, and reads/writes land in that space's library.
+- Owner invites a member: `POST /api/spaces/:cid/members`, body `{"target_uname":"their-username"}` (by username, no internal id needed).
+- An invited member first switches to the shared space: `POST /api/spaces/:cid/switch` (with their own token), which returns a **new token** bound to that space; reconnect MCP with the new token to read/write the shared library.
+- Members of a space can all read/write; `add` records the operator's username.
+
+### REST API (hosted instance)
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/health` | Public | Liveness probe, no auth |
+| POST | `/api/register` | Public | Self-register, returns token / uid / uname / cid |
+| POST | `/api/login` | Public | Log in for a token |
+| GET | `/api/me` | Bearer | Current identity and space |
+| GET | `/api/spaces` | Bearer | Spaces I joined |
+| POST | `/api/spaces/:cid/members` | Bearer(owner) | Invite a member by username |
+| POST | `/api/spaces/:cid/switch` | Bearer | Switch to a joined space, return a new token |
+| POST | `/api/memories` | Bearer | Write a memory, record operator |
+
+- Tokens last 7 days; log in again after expiry.
+- Missing / invalid / expired tokens are rejected with 401; no anonymous read-only access.
+- `<host-domain>` is provided by the service operator; remote access is HTTPS only, no loopback / intranet tunnel domain direct connection.
+
 ## Data Storage
 
 | Storage | Path | Description |

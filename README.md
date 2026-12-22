@@ -321,6 +321,44 @@ Claude Desktop / Claude Code（`claude_desktop_config.json` 或项目 `.mcp.json
 
 连上后 `tools/list` 应列出上述 4 个工具；调 `search` 传 `{"query": "测试"}` 能返回条目 JSON 即接入成功。
 
+## 远程托管 MCP（公共实例，无需本地二进制）
+
+除本地 stdio 外，m78 也提供集中式托管实例：多个用户自助注册、按帐套（cid）隔离记忆库，帐套内成员共享读写。本机不需要下载二进制和模型，AI 宿主通过 HTTPS 远程连接即可。
+
+### 接入步骤
+
+1. **注册 / 登录拿 token**（curl 或任意 REST 客户端）：
+   - 注册：`POST https://<托管域名>/api/register`，body `{"uname":"你的用户名","password":"密码"}`，返回 `token` / `uid` / `uname` / `cid`。
+   - 已有账号：`POST /api/login`，body 同上，返回新 `token`。
+2. **在 AI 宿主的 MCP 连接器里填**：
+   - 远程 URL：`https://<托管域名>/mcp`
+   - 鉴权方式：Bearer Token，填入上一步得到的 `token`。
+3. 连上后 `tools/list` 应列出 5 个工具：`search` `get` `list` `review` `add`。
+
+### 帐套与共享
+
+- 注册即分配个人帐套；token 绑定当前帐套，读写都落在该帐套库。
+- 所有者邀请成员：`POST /api/spaces/:cid/members`，body `{"target_uname":"对方用户名"}`（按用户名邀请，无需内部 id）。
+- 被邀请成员先切换到共享帐套：`POST /api/spaces/:cid/switch`（带自己的 token），返回绑定该帐套的**新 token**；用新 token 再连 MCP，即可读写共享库。
+- 帐套内成员都可读写；`add` 写入会记录操作人用户名。
+
+### REST 接口（托管实例）
+
+| 方法 | 路径 | 鉴权 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/health` | 公开 | 探活，不鉴权 |
+| POST | `/api/register` | 公开 | 自助注册，返回 token / uid / uname / cid |
+| POST | `/api/login` | 公开 | 登录换 token |
+| GET | `/api/me` | Bearer | 当前身份与帐套 |
+| GET | `/api/spaces` | Bearer | 我加入的帐套 |
+| POST | `/api/spaces/:cid/members` | Bearer(owner) | 按用户名邀请成员 |
+| POST | `/api/spaces/:cid/switch` | Bearer | 切换到已加入帐套，返回新 token |
+| POST | `/api/memories` | Bearer | 写入记忆，记录操作人 |
+
+- token 有效期 7 天，过期重新登录即可。
+- 缺失 / 无效 / 过期 token 一律 401，不提供匿名只读。
+- `<托管域名>` 由服务提供方给出；远程接入只走 HTTPS，不接本地回环 / 内网隧道域名直连。
+
 ## 数据存储
 
 | 存储方式 | 路径                                               | 说明                   |
