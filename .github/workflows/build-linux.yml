@@ -1,0 +1,75 @@
+name: Build Linux m78
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to publish the Linux binary to"
+        required: true
+        default: "0.2.7"
+      features:
+        description: "cargo features"
+        required: true
+        default: "qmd"
+      cnb_ref:
+        description: "cnb source branch or commit"
+        required: false
+        default: "main"
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this workflow repo
+        uses: actions/checkout@v4
+
+      - name: Clone cnb private source
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+        run: |
+          git clone --depth 1 --branch "${{ inputs.cnb_ref }}" \
+            "https://cnb:${CNB_TOKEN}@cnb.cool/778878/memory78cli.git" src
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libclang-dev clang \
+            build-essential perl make cmake ninja-build pkg-config
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo build release
+        working-directory: src
+        run: cargo build --release --features ${{ inputs.features }}
+
+      - name: Verify OpenSSL is statically linked
+        run: |
+          ldd src/target/release/m78 | grep -Ei 'ssl|crypto' \
+            && { echo 'ERROR: ELF still dynamically links libssl/libcrypto'; exit 1; } \
+            || echo 'OK: no dynamic libssl/libcrypto'
+
+      - name: Package Linux tar.gz
+        id: pkg
+        run: |
+          ver="${{ inputs.release_tag }}"
+          tar -czf "m78-v${ver}-linux-x86_64.tar.gz" -C src/target/release m78
+          ls -l "m78-v${ver}-linux-x86_64.tar.gz"
+          echo "pkg=m78-v${ver}-linux-x86_64.tar.gz" >> "$GITHUB_OUTPUT"
+
+      - name: Upload CI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: m78-linux-${{ inputs.release_tag }}
+          path: ${{ steps.pkg.outputs.pkg }}
+
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.release_tag }}" "${{ steps.pkg.outputs.pkg }}" \
+            --repo www778878net/memory78 --clobber

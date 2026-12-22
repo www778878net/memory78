@@ -6,7 +6,7 @@ on:
       release_tag:
         description: "Release tag to publish the Windows binary to"
         required: true
-        default: "0.2.1"
+        default: "0.2.7"
       features:
         description: "cargo features"
         required: true
