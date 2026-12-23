@@ -116,9 +116,9 @@ There are two integration forms — **not either/or, but two layers of responsib
 | | **Skill** | **Connector (MCP server)** |
 |---|---|---|
 | What it is | Prompt/rule docs (`skills/memory78`, `memory78-for-ai.md`): when to record, how to classify, CLI conventions | Runs `m78 mcp` as a persistent MCP server, exposing retrieval and write tools to the host |
-| Provides | Rules, classification, **write conventions**, CLI usage | Tool channel: `search / get / list / review / add` |
+| Provides | Rules, classification, **write conventions**, CLI usage | Tool channel: `search / get / list / review / add / delete` |
 | Requires | Host can run the command line | Host supports stdio MCP |
-| Writes | Batch and human-review ops (`daily / digest / mark / delete / import`) go through the CLI | MCP provides `add` for single-entry write; entries stay pending human review |
+| Writes | Batch and human-review ops (`daily / digest / mark / import`) go through the CLI | MCP provides `add` for single-entry write and `delete` for removal; entries stay pending human review |
 
 **How to choose:**
 
@@ -253,6 +253,7 @@ m78 mcp
 | `list` | `limit` | Active memories, newest updated first |
 | `review` | `limit` | Review queue (pending / to merge / expired / near-duplicates); list only, no auto-merge |
 | `add` | `title` (required), `content` (required), `mode` (insert/append/update/overwrite, default insert), `format` (md/json), `weight`, `tags` (array), `apisys`/`apimicro`/`apiobj`, `force` | Write one entry; stored pending human review, no auto-merge |
+| `delete` | `id` (required, entry ID or title), `mode` (physical/soft, default physical) | Remove one entry; `physical` hard-deletes (db row + dual-written MD, irreversible), `soft` archives (keeps row and MD, hidden from normal lists) |
 
 Protocol methods: `initialize` / `ping` / `tools/list` / `tools/call`. Returned entries do not include the raw embedding vector.
 
@@ -299,11 +300,11 @@ Claude Desktop / Claude Code (`claude_desktop_config.json` or project `.mcp.json
 
 ### Write boundary
 
-MCP exposes `add` for single-entry write; entries stay pending human review and are not auto-merged. Batch, distillation, and review ops — `daily` / `digest` / `mark` / `delete` / `import` — still go through the CLI.
+MCP exposes `add` for single-entry write and `delete` for removal; entries stay pending human review and are not auto-merged. Batch, distillation, and review ops — `daily` / `digest` / `mark` / `import` — still go through the CLI.
 
 ### Self-check
 
-After connecting, `tools/list` should list the four tools above; calling `search` with `{"query": "test"}` returning entry JSON means it works.
+After connecting, `tools/list` should list the six tools above; calling `search` with `{"query": "test"}` returning entry JSON means it works.
 
 ## Remote hosted MCP (public instance, no local binary)
 

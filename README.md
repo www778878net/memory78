@@ -132,9 +132,9 @@ m78 对 AI 有两种接入形态，**不是二选一，而是两层分工**：
 | | **技能（Skill）** | **连接器（MCP server）** |
 |---|---|---|
 | 本质 | 提示词规则文档（`skills/memory78`、`memory78-for-ai.md`）：告诉 AI 什么时候记、怎么分类、命令口径 | 把 `m78 mcp` 常驻成一个 MCP server，向宿主暴露检索与写入工具 |
-| 提供能力 | 规则、分类、**写入口径**、CLI 用法 | 工具通道：`search / get / list / review / add` |
+| 提供能力 | 规则、分类、**写入口径**、CLI 用法 | 工具通道：`search / get / list / review / add / delete` |
 | 依赖 | 宿主能跑命令行 | 宿主支持 stdio MCP |
-| 写入 | `daily / digest / mark / delete / import` 等批量与人审操作走 CLI | MCP 提供 `add` 单条写入，条目待人工确认 |
+| 写入 | `daily / digest / mark / import` 等批量与人审操作走 CLI | MCP 提供 `add` 单条写入、`delete` 删除，条目待人工确认 |
 
 **怎么选：**
 
@@ -269,6 +269,7 @@ m78 mcp
 | `list` | `limit` | 列出 active 记忆，按更新时间倒序 |
 | `review` | `limit` | 待审清单（待确认 / 待归并 / 失效 / 疑似重复），只出清单，不自动归并 |
 | `add` | `title`（必填）、`content`（必填）、`mode`（insert/append/update/overwrite，默认 insert）、`format`（md/json）、`weight`、`tags`（数组）、`apisys`/`apimicro`/`apiobj`、`force` | 写入一条记忆；落库后待人工确认，不自动归并 |
+| `delete` | `id`（必填，记忆 ID 或标题）、`mode`（physical/soft，默认 physical） | 删除一条记忆；`physical` 物理删除（清库行 + 双写 MD，不可逆），`soft` 归档（保留行与 MD，不再正常列出） |
 
 协议方法：`initialize` / `ping` / `tools/list` / `tools/call`。返回条目不回放大向量。
 
@@ -315,12 +316,12 @@ Claude Desktop / Claude Code（`claude_desktop_config.json` 或项目 `.mcp.json
 
 ### 写入边界
 
-- MCP 暴露 `add` 单条写入，条目默认待人工确认，不自动归并。
-- `daily` / `digest` / `mark` / `delete` / `import` 等批量、提炼与人审操作仍走 CLI。
+- MCP 暴露 `add` 单条写入、`delete` 删除，条目默认待人工确认，不自动归并。
+- `daily` / `digest` / `mark` / `import` 等批量、提炼与人审操作仍走 CLI。
 
 ### 自检
 
-连上后 `tools/list` 应列出上述 4 个工具；调 `search` 传 `{"query": "测试"}` 能返回条目 JSON 即接入成功。
+连上后 `tools/list` 应列出上述 6 个工具；调 `search` 传 `{"query": "测试"}` 能返回条目 JSON 即接入成功。
 
 ## 远程托管 MCP（公共实例，无需本地二进制）
 
