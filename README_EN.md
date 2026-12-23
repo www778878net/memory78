@@ -26,7 +26,7 @@ Download from [Releases](https://github.com/www778878net/memory78/releases).
 ### Deployment & First Setup
 
 - **No toolchain required for end users:** the Release ships prebuilt binaries — no Rust, LLVM, or compiler needed. Models are fetched on demand the first time semantic / QMD search runs (L1 ~64MB; L2 adds ~1.8GB), or pre-downloaded manually with `m78 model download`; downloads support resuming from a breakpoint. The Linux binary statically links OpenSSL and does not depend on a system libssl.
-- **Two ways to connect an AI** are described under "AI Coding Assistant Integration" above: the skill handles rules and writes, the MCP connector handles read-only retrieval.
+- **Two ways to connect an AI** are described under "AI Coding Assistant Integration" above: the skill carries the rules, the MCP connector provides retrieval and single-entry write.
 - **Current state:** on an MCP-capable host, the connector's binary path and `mcp` argument are filled in once during first setup; afterward the AI calls tools automatically, no manual command each time.
 - **About auto-registration:** m78 is a local binary over a STDIO local subprocess. The host plugin protocol only accepts remote HTTPS MCP endpoints, and CLI connectors only support package-manager installs; neither can register a local subprocess with the package. So the command path and `mcp` argument still have to be filled in once on first setup. A remote-hosted HTTPS MCP service could be registered with the package, but that would no longer be a purely local private library.
 
@@ -115,14 +115,14 @@ There are two integration forms — **not either/or, but two layers of responsib
 
 | | **Skill** | **Connector (MCP server)** |
 |---|---|---|
-| What it is | Prompt/rule docs (`skills/memory78`, `memory78-for-ai.md`): when to record, how to classify, CLI conventions | Runs `m78 mcp` as a persistent MCP server, exposing read-only retrieval tools to the host |
-| Provides | Rules, classification, **write conventions**, CLI usage | Read-only retrieval: `search / list / get / review` |
+| What it is | Prompt/rule docs (`skills/memory78`, `memory78-for-ai.md`): when to record, how to classify, CLI conventions | Runs `m78 mcp` as a persistent MCP server, exposing retrieval and write tools to the host |
+| Provides | Rules, classification, **write conventions**, CLI usage | Tool channel: `search / get / list / review / add` |
 | Requires | Host can run the command line | Host supports stdio MCP |
-| Writes | `add / daily / digest / mark / delete` go through the CLI | MCP exposes **no write tools**, to prevent the agent from mutating the library |
+| Writes | Batch and human-review ops (`daily / digest / mark / delete / import`) go through the CLI | MCP provides `add` for single-entry write; entries stay pending human review |
 
 **How to choose:**
 
-- MCP-capable hosts (Doubao, Cursor, Trae, Claude Desktop, CodeBuddy, etc.) → use the **MCP connector** for read-only retrieval; the skill / CLI still handles rules and writes. The two coexist.
+- MCP-capable hosts (Doubao, Cursor, Trae, Claude Desktop, CodeBuddy, etc.) → use the **MCP connector** for retrieval and single-entry write; the skill carries the rules. The two coexist.
 - Hosts that only run the command line and don't support MCP → install the **skill** only; the agent calls `m78` via the CLI.
 - On first setup, the MCP connector is configured once (binary command path + `mcp` argument); afterward the AI calls tools automatically. See "MCP Integration" below.
 
@@ -244,7 +244,7 @@ m78 mcp
 - Model directory: prefers the `MEMORY78_MODELS_PATH` env var (used if the directory exists), falling back to `models/` under the library directory. When models are missing, semantic / QMD modes degrade automatically to the highest available level.
 - Both env vars are optional: without `MEMORY78_PATH` it falls back to the built-in `$HOME/.memory78`; without `MEMORY78_MODELS_PATH` models live under the library's `models/`.
 
-### Exposed tools (read-only)
+### Exposed tools
 
 | Tool | Inputs | Description |
 |------|--------|-------------|
@@ -252,6 +252,7 @@ m78 mcp
 | `get` | `id` | Full entry detail (closed-loop fields, relation edges) |
 | `list` | `limit` | Active memories, newest updated first |
 | `review` | `limit` | Review queue (pending / to merge / expired / near-duplicates); list only, no auto-merge |
+| `add` | `title` (required), `content` (required), `mode` (insert/append/update/overwrite, default insert), `format` (md/json), `weight`, `tags` (array), `apisys`/`apimicro`/`apiobj`, `force` | Write one entry; stored pending human review, no auto-merge |
 
 Protocol methods: `initialize` / `ping` / `tools/list` / `tools/call`. Returned entries do not include the raw embedding vector.
 
@@ -296,9 +297,9 @@ Claude Desktop / Claude Code (`claude_desktop_config.json` or project `.mcp.json
 
 > Replace `<you>` and `/absolute/path/to/...` with real paths; both `env` entries can be omitted to use the built-in defaults above.
 
-### Read-only boundary
+### Write boundary
 
-MCP exposes only `search` / `get` / `list` / `review`. Writes — `add` / `daily` / `digest` / `mark` / `delete` / `import` — still go through the CLI under human review; MCP provides no write tools.
+MCP exposes `add` for single-entry write; entries stay pending human review and are not auto-merged. Batch, distillation, and review ops — `daily` / `digest` / `mark` / `delete` / `import` — still go through the CLI.
 
 ### Self-check
 

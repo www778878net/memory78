@@ -42,7 +42,7 @@ AI：好的，已完成。关于这个功能有几点知识我帮你存一下：
 ### 部署形态与首次接入
 
 - **终端用户不需要编译链**：Release 包已提供编译好的二进制，无需安装 Rust、LLVM 或编译器；模型在首次使用语义 / QMD 检索时按需自动下载（L1 约 64MB，L2 再加约 1.8GB），也可手动 `m78 model download` 预先拉取；下载支持断点续传。Linux 二进制已静态编入 OpenSSL，不依赖系统 libssl。
-- **接入 AI 的两种形态**见上文「AI 编码助手集成」：技能负责规则与写入，MCP 连接器负责只读检索。
+- **接入 AI 的两种形态**见上文「AI 编码助手集成」：技能负责规则口径，MCP 连接器提供检索与单条写入。
 - **现状**：在支持 MCP 的宿主上，首次接入连接器需手动填写一次二进制命令路径与 `mcp` 参数；配好后 AI 自动调用，无需每次敲命令。
 - **关于随包自动注册**：m78 是本地二进制 + STDIO 本地子进程；宿主插件发布协议的 MCP 仅支持远程 HTTPS 端点、CLI 连接器仅支持包管理器安装，均不支持随包注册本地子进程，因此首次接入仍需在连接器管理页手动填一次命令路径与 `mcp` 参数。若改为远程托管的 HTTPS MCP 服务，才可随插件包自动注册，但那不再是纯本地私有库形态。
 
@@ -131,14 +131,14 @@ m78 对 AI 有两种接入形态，**不是二选一，而是两层分工**：
 
 | | **技能（Skill）** | **连接器（MCP server）** |
 |---|---|---|
-| 本质 | 提示词规则文档（`skills/memory78`、`memory78-for-ai.md`）：告诉 AI 什么时候记、怎么分类、命令口径 | 把 `m78 mcp` 常驻成一个 MCP server，向宿主暴露只读检索工具 |
-| 提供能力 | 规则、分类、**写入口径**、CLI 用法 | 只读检索通道：`search / list / get / review` |
+| 本质 | 提示词规则文档（`skills/memory78`、`memory78-for-ai.md`）：告诉 AI 什么时候记、怎么分类、命令口径 | 把 `m78 mcp` 常驻成一个 MCP server，向宿主暴露检索与写入工具 |
+| 提供能力 | 规则、分类、**写入口径**、CLI 用法 | 工具通道：`search / get / list / review / add` |
 | 依赖 | 宿主能跑命令行 | 宿主支持 stdio MCP |
-| 写入 | `add / daily / digest / mark / delete` 走 CLI | MCP **不提供写工具**，避免 agent 自动改库 |
+| 写入 | `daily / digest / mark / delete / import` 等批量与人审操作走 CLI | MCP 提供 `add` 单条写入，条目待人工确认 |
 
 **怎么选：**
 
-- 宿主支持 MCP（豆包、Cursor、Trae、Claude Desktop、CodeBuddy 等）→ 用 **MCP 连接器**做只读检索；规则与写入仍由 **技能 / CLI** 承担，两者可并存。
+- 宿主支持 MCP（豆包、Cursor、Trae、Claude Desktop、CodeBuddy 等）→ 用 **MCP 连接器**做检索与单条写入；规则口径由 **技能** 承担，两者可并存。
 - 宿主只能跑命令行、不支持 MCP → 只装 **技能**，由 AI 用 CLI 调 `m78`。
 - 首次接入 MCP 连接器需配置一次（二进制命令路径 + `mcp` 参数）；配好之后 AI 调用自动完成，无需每次敲命令。详见下文「MCP 接入」。
 
@@ -260,7 +260,7 @@ m78 mcp
 - 模型目录：优先环境变量 `MEMORY78_MODELS_PATH`（目录存在则用），兜底为库目录下的 `models/`；模型未下载时，语义 / QMD 模式自动回退到可用级别。
 - 两个环境变量都可选：不设 `MEMORY78_PATH` 时落到内置默认 `$HOME/.memory78`，不设 `MEMORY78_MODELS_PATH` 时模型放在库目录的 `models/` 下。
 
-### 暴露的工具（只读）
+### 暴露的工具
 
 | 工具 | 入参 | 说明 |
 |------|------|------|
@@ -268,6 +268,7 @@ m78 mcp
 | `get` | `id` | 取条目详情（含闭环字段、关系边） |
 | `list` | `limit` | 列出 active 记忆，按更新时间倒序 |
 | `review` | `limit` | 待审清单（待确认 / 待归并 / 失效 / 疑似重复），只出清单，不自动归并 |
+| `add` | `title`（必填）、`content`（必填）、`mode`（insert/append/update/overwrite，默认 insert）、`format`（md/json）、`weight`、`tags`（数组）、`apisys`/`apimicro`/`apiobj`、`force` | 写入一条记忆；落库后待人工确认，不自动归并 |
 
 协议方法：`initialize` / `ping` / `tools/list` / `tools/call`。返回条目不回放大向量。
 
@@ -312,10 +313,10 @@ Claude Desktop / Claude Code（`claude_desktop_config.json` 或项目 `.mcp.json
 
 > 路径里的 `<you>`、`/absolute/path/to/...` 替换为实际安装位置；`env` 内两个变量均可留空，留空即走上面的内置默认路径。
 
-### 只读边界
+### 写入边界
 
-- MCP 只暴露 `search` / `get` / `list` / `review` 检索与清单。
-- 写入动作 `add` / `daily` / `digest` / `mark` / `delete` / `import` 仍走 CLI，由人审触发；MCP 不提供写工具，避免 agent 自动改库。
+- MCP 暴露 `add` 单条写入，条目默认待人工确认，不自动归并。
+- `daily` / `digest` / `mark` / `delete` / `import` 等批量、提炼与人审操作仍走 CLI。
 
 ### 自检
 

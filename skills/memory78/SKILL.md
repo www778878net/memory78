@@ -69,7 +69,7 @@ m78 delete <id>
 | embed build | 为所有条目前生成嵌入向量 | `m78 embed build` | 需模型 |
 | embed status | 查看已嵌入/未嵌入统计 | `m78 embed status` | 需模型 |
 | embed rebuild | 重建所有嵌入向量（换模型后使用） | `m78 embed rebuild` | 需模型 |
-| mcp | 启动 MCP stdio server，暴露只读 search/get/list/review；写闸门仍走 CLI | `m78 mcp` | 基础 |
+| mcp | 启动 MCP stdio server，暴露 search/get/list/review/add | `m78 mcp` | 基础 |
 
 ### import 多目录导入
 
@@ -85,11 +85,11 @@ m78 import --dir m78project/system/static/short # 只扫短期目录
 
 ## MCP 接入（给 AI agent 调用）
 
-> 分工：本技能（Skill）负责规则、分类与写入（CLI）；MCP 连接器只做只读检索。选型与两种形态的关系见根目录 `README.md` 的「AI 编码助手集成」。
+> 分工：MCP 连接器提供检索与写入（search/get/list/review/add）；`daily` / `digest` / `mark` / `delete` / `import` 等批量与人审操作仍走 CLI。选型与两种形态的关系见根目录 `README.md` 的「AI 编码助手集成」。
 
-`m78 mcp` 以 stdio 启动 MCP server，JSON-RPC 2.0 逐行收发；宿主 agent 直接调检索工具，不必把整库塞进上下文。
+`m78 mcp` 以 stdio 启动 MCP server，JSON-RPC 2.0 逐行收发；宿主 agent 直接调工具，不必把整库塞进上下文。
 
-### 暴露的只读工具
+### 暴露的工具
 
 | 工具 | 入参 | 说明 |
 |------|------|------|
@@ -97,6 +97,7 @@ m78 import --dir m78project/system/static/short # 只扫短期目录
 | `get` | `id` | 条目详情（闭环字段、关系边） |
 | `list` | `limit` | active 记忆，更新时间倒序 |
 | `review` | `limit` | 待审清单（待确认/待归并/失效/疑似重复），只出清单不归并 |
+| `add` | `title`（必填）、`content`（必填）、`mode`（insert/append/update/overwrite，默认 insert）、`format`（md/json）、`weight`、`tags`（数组）、`apisys`/`apimicro`/`apiobj`、`force` | 写入一条记忆；落库后待人工确认，不自动归并 |
 
 协议方法：`initialize` / `ping` / `tools/list` / `tools/call`；返回条目不回放大向量。
 
@@ -143,9 +144,9 @@ m78 import --dir m78project/system/static/short # 只扫短期目录
 - 模型目录优先 `MEMORY78_MODELS_PATH`（非空即采用，目录不存在自动创建），兜底为库目录下的 `models/`；两个环境变量都可选，留空走内置默认路径。
 - 其它支持 stdio MCP 的宿主（Cursor / Trae / CodeBuddy 等）字段同理。
 
-### 只读边界
+### 写入边界
 
-MCP 只暴露检索与清单；`add` / `daily` / `digest` / `mark` / `delete` / `import` 仍走 CLI，由人审触发，MCP 不提供写工具。
+MCP 暴露 `add` 单条写入，条目默认待人工确认；`daily` / `digest` / `mark` / `delete` / `import` 等批量、提炼与人审操作仍走 CLI。
 
 ---
 
