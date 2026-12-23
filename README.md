@@ -257,8 +257,8 @@ m78 mcp
 
 - stdio 通信：stdin 逐行读 JSON-RPC 请求，stdout 回协议帧；子命令无额外参数。
 - 库定位：`MEMORY78_PATH` → 配置文件（项目 `docs/config/memory78.ini` → 当前目录 `memory78.ini` → 家目录 `~/.config/memory78.ini`）→ 项目根既有库 → 内置默认 `$HOME/.memory78`，不依赖宿主工作目录；连接器无 `cwd` 字段时，要指向特定库就在连接器环境变量里设 `MEMORY78_PATH`。
-- 模型目录：优先环境变量 `MEMORY78_MODELS_PATH`（目录存在则用），兜底为库目录下的 `models/`；模型未下载时，语义 / QMD 模式自动回退到可用级别。
-- 两个环境变量都可选：不设 `MEMORY78_PATH` 时落到内置默认 `$HOME/.memory78`，不设 `MEMORY78_MODELS_PATH` 时模型放在库目录的 `models/` 下。
+- 模型目录：模型是用户级共享大资产（L2 约 1.8GB），全局只存一份，不随项目库漂移。优先环境变量 `MEMORY78_MODELS_PATH`（非空即采用，目录不存在自动创建），兜底用户级固定目录 `$HOME/.memory78/models`；模型未下载时，语义 / QMD 模式自动回退到可用级别。
+- 两个环境变量都可选：不设 `MEMORY78_PATH` 时库落到内置默认 `$HOME/.memory78`；不设 `MEMORY78_MODELS_PATH` 时模型复用用户级 `$HOME/.memory78/models`，不会在每个项目库下各复制一份。
 
 ### 暴露的工具
 
@@ -366,17 +366,13 @@ Claude Desktop / Claude Code（`claude_desktop_config.json` 或项目 `.mcp.json
 | -------- | -------------------------------------------------- | ---------------------- |
 | 数据库   | `memory78/memory78.db`                             | SQLite + FTS5 全文索引 |
 | 文件     | `memory78/{apisys}/{apimicro}/{apiobj}/{title}.md` | Markdown/JSON          |
-| 模型     | `memory78/models/`                                 | GGUF 格式 AI 模型      |
+| 模型     | `~/.memory78/models/`（用户级全局共享）             | GGUF 格式 AI 模型，所有库共用一份 |
 
 完整目录结构：
 
 ```
-memory78/
+memory78/（项目 / 默认库：记忆数据，按库隔离）
 ├── memory78.db                      # SQLite + FTS5 + 向量嵌入
-├── models/                          # 模型文件目录
-│   ├── bge-base-zh-v1.5-q4_k_m.gguf
-│   ├── qmd-query-expansion-1.7B-q4_k_m.gguf
-│   └── qwen3-reranker-0.6b-q8_0.gguf
 ├── index.md                         # 目录索引
 ├── {apisys}/                        # 一级：系统
 │   ├── {apisys}.md
@@ -386,6 +382,8 @@ memory78/
 │           ├── {apiobj}.md
 │           └── {知识条目}.md
 ```
+
+模型文件不在库目录内，统一放在用户级 `~/.memory78/models/`（`bge-base-zh-v1.5-q4_k_m.gguf`、`qmd-query-expansion-1.7B-q4_k_m.gguf`、`qwen3-reranker-0.6b-q8_0.gguf`），所有记忆库共用一份，项目库目录不另带 `models/`。
 
 ## 搜索模式分级
 

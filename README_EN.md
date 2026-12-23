@@ -241,8 +241,8 @@ m78 mcp
 
 - stdio: read JSON-RPC requests line by line on stdin, write protocol frames to stdout; no extra arguments.
 - Library location: `MEMORY78_PATH` → config file (project `docs/config/memory78.ini` → `memory78.ini` in cwd → home `~/.config/memory78.ini`) → existing project-root db → built-in default `$HOME/.memory78`; it does not depend on the host working directory. If the connector has no `cwd` field, set `MEMORY78_PATH` in the connector env to point at a specific library.
-- Model directory: prefers the `MEMORY78_MODELS_PATH` env var (used if the directory exists), falling back to `models/` under the library directory. When models are missing, semantic / QMD modes degrade automatically to the highest available level.
-- Both env vars are optional: without `MEMORY78_PATH` it falls back to the built-in `$HOME/.memory78`; without `MEMORY78_MODELS_PATH` models live under the library's `models/`.
+- Model directory: models are a user-level shared asset (L2 ~1.8GB), kept in one global copy and not drifting with the project library. It prefers the `MEMORY78_MODELS_PATH` env var (non-empty, created if missing), falling back to the fixed user-level `$HOME/.memory78/models`. When models are missing, semantic / QMD modes degrade automatically to the highest available level.
+- Both env vars are optional: without `MEMORY78_PATH` the library falls back to the built-in `$HOME/.memory78`; without `MEMORY78_MODELS_PATH` models reuse the user-level `$HOME/.memory78/models`, rather than copying a set under each project library.
 
 ### Exposed tools
 
@@ -349,17 +349,13 @@ Besides local stdio, m78 also offers a centralized hosted instance: users self-r
 |---------|------|-------------|
 | Database | `memory78/memory78.db` | SQLite + FTS5 full-text index + vector embeddings |
 | Files | `memory78/{apisys}/{apimicro}/{apiobj}/{title}.md` | Markdown/JSON |
-| Models | `memory78/models/` | GGUF format AI models |
+| Models | `~/.memory78/models/` (user-level, shared) | GGUF format AI models, one copy shared by all libraries |
 
 Full directory structure:
 
 ```
-memory78/
+memory78/ (project / default library: memory data, isolated per library)
 ├── memory78.db                      # SQLite + FTS5 + vector embeddings
-├── models/                          # Model files directory
-│   ├── bge-base-zh-v1.5-q4_k_m.gguf
-│   ├── qmd-query-expansion-1.7B-q4_k_m.gguf
-│   └── qwen3-reranker-0.6b-q8_0.gguf
 ├── index.md                         # Directory index
 ├── {apisys}/                        # Level 1: System
 │   ├── {apisys}.md
@@ -369,6 +365,8 @@ memory78/
 │           ├── {apiobj}.md
 │           └── {knowledge_entry}.md
 ```
+
+Model files live outside the library directory, in the user-level `~/.memory78/models/` (`bge-base-zh-v1.5-q4_k_m.gguf`, `qmd-query-expansion-1.7B-q4_k_m.gguf`, `qwen3-reranker-0.6b-q8_0.gguf`), shared by all libraries; a project library directory carries no `models/` of its own.
 
 ## Search Mode Tiers
 

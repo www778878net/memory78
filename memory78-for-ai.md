@@ -44,7 +44,7 @@ memory78_path = /workspace
 
 完整顺序（高到低）：`MEMORY78_PATH` → `memory78.ini`（项目 `docs/config/` → 当前目录 → 家目录 `~/.config/`）→ 项目根既有库 → `$HOME/.memory78`。
 
-模型目录另由环境变量 `MEMORY78_MODELS_PATH` 指定（可选）：优先用该目录，兜底为库目录下的 `models/`；与上面的库路径相互独立。
+模型目录另由环境变量 `MEMORY78_MODELS_PATH` 指定（可选）：优先用该目录，兜底用户级固定 `$HOME/.memory78/models`；模型全局共享一份，不随项目库复制，与上面的库路径相互独立。
 
 **推荐：用环境变量或配置文件，明确指定路径。**
 

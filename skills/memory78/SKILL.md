@@ -141,7 +141,7 @@ m78 import --dir m78project/system/static/short # 只扫短期目录
 ```
 
 - 库定位顺序：`MEMORY78_PATH` → 配置文件（项目 `docs/config/memory78.ini` → 当前目录 `memory78.ini` → 家目录 `~/.config/memory78.ini`）→ 项目根既有库 → 内置默认 `$HOME/.memory78`；连接器没有 `cwd` 字段时，用环境变量 `MEMORY78_PATH` 指定库。
-- 模型目录优先 `MEMORY78_MODELS_PATH`（非空即采用，目录不存在自动创建），兜底为库目录下的 `models/`；两个环境变量都可选，留空走内置默认路径。
+- 模型目录是用户级全局共享一份（L2 约 1.8GB），不随项目库漂移：优先 `MEMORY78_MODELS_PATH`（非空即采用，目录不存在自动创建），兜底用户级固定 `$HOME/.memory78/models`；两个环境变量都可选，留空走内置默认路径。
 - 其它支持 stdio MCP 的宿主（Cursor / Trae / CodeBuddy 等）字段同理。
 
 ### 写入边界
@@ -251,16 +251,13 @@ memory78/
 │       ├── short/                # 短期提炼（AI 生成）
 │       ├── mid/                  # 中期合并（手工整理）
 │       └── long/                 # 长期知识库（手工 curation）
-├── models/
-│   ├── bge-base-zh-v1.5-q4_k_m.gguf  # ← 当前首选 embedding
-│   ├── qmd-query-expansion-1.7B-q4_k_m.gguf
-│   ├── qwen3-reranker-0.6b-q8_0.gguf
-│   └── llama-embedding           # llama.cpp embedding 推理工具
 ├── m78nas/                        # SQLite DB（派生索引，不进 Git）
 │   ├── memory78.db                # 个人知识库
 │   └── projects/<project>.db      # 项目独立库
 └── docs/config/memory78.ini      # 配置文件（模型路径等）
 ```
+
+模型文件不在库目录内，统一放用户级 `~/.memory78/models/`（`bge-base-zh-v1.5-q4_k_m.gguf`、`qmd-query-expansion-1.7B-q4_k_m.gguf`、`qwen3-reranker-0.6b-q8_0.gguf`，另含 llama.cpp embedding 推理工具），所有库共用一份，项目库目录不另带 `models/`。
 
 **文件是 source of truth**，SQLite DB 是派生索引（含 FTS5 全文 + 向量 JSON + SHA256 content_hash）。
 `daily` 与 `digest`（short/mid/long）写入口径为 **MD 与 db 同时写**；digest 落库按标题覆盖去重，重跑不产生重复条目。import 时比对 SHA256 判定变化，避免重复重嵌入。
